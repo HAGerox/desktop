@@ -296,19 +296,20 @@ public extension FilesDatabaseManager {
         } ?? nil
     }
 
+    /// Soft-delete eligible children absent from a complete paginated listing.
     ///
-    /// Tombstone the children of a directory which a complete paginated listing did not return.
-    ///
-    /// A paginated listing writes each page as it arrives and cannot compare a page with the stored rows. Every row a page writes carries a `syncTime` no earlier than the listing's first request, so a child stamped before it was in no page: the server no longer has it there. A row already marked deleted is returned and stamped again, because its deletion stays to be reported until a delivered batch acknowledges it and removes the row. Rows the server never confirmed, rows in transit and lock files of local origin are left alone, as the depth-1 write leaves them, and a directory is tombstoned alone, as there, so a folder the server moved keeps its contents for the listing which finds it at its new parent. Every tombstone is stamped with one time, so the working-set derivation finds the deletions by date.
+    /// When a page returns a child, its database record gets a sync time at or after the listing start.
+    /// Only children with an earlier sync time can be marked deleted.
+    /// Keep a deleted directory's descendants available for a later listing that finds it at its new path.
+    /// Report existing tombstones again until change delivery acknowledges them.
     ///
     /// - Parameters:
     ///   - directoryServerUrl: The directory's full remote path.
     ///   - account: The NextcloudKit account identifier that scopes the child lookup.
     ///   - listingStart: When the listing's first page was requested.
-    ///   - expectedDirectoryOcId: The directory ID to validate at that path before changing its children.
-    ///   - isCancelled: Whether the listing has been cancelled or superseded.
+    ///   - expectedDirectoryOcId: The directory ID to validate at that path. `nil` skips the identity check.
+    ///   - isCancelled: Reports whether to abandon the write because the listing was cancelled or superseded.
     /// - Returns: The previous state of the tombstoned rows, or `nil` if the listing is stale, cancelled, or the write fails.
-    ///
     func deleteChildrenNotListed(
         of directoryServerUrl: String,
         account: String,

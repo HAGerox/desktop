@@ -25,6 +25,14 @@ func etagForConditionalWrite(_ header: String?) -> String? {
     return value
 }
 
+/// Guard an edit with a usable DAV lock token or a strong ETag from the version it edited.
+///
+/// - Parameters:
+///   - remotePath: Server path used to scope the DAV lock condition.
+///   - lockToken: Stored DAV lock token, preferred when valid.
+///   - baseVersion: File Provider content version of the edit's base.
+///   - fallbackVersion: Stored version used when the base content version is empty.
+/// - Returns: Conditional request options, or `nil` when neither condition is available.
 func contentUploadOptions(
     to remotePath: String,
     lockToken: String?,
@@ -134,6 +142,30 @@ private enum CreateDestinationCheck {
     case finished(UploadResult)
 }
 
+/// Upload a file directly or in chunks. For a chunked upload, the destination write is the final assembly request.
+///
+/// - Parameters:
+///   - localFilePath: Path to the local bytes.
+///   - remotePath: Destination path on the server.
+///   - sourceMetadata: Existing item's metadata, used for path matching and conflict-copy chunk naming when available.
+///   - remoteInterface: Transport used for the upload and its server lookups.
+///   - account: Account that owns the destination.
+///   - chunkSize: Size above which to upload in chunks, also used as the chunk size. Defaults to the server setting or the client default.
+///   - itemIdentifier: Identifier used for upload tracking and chunk cleanup.
+///   - dbManager: Metadata database that records create attempts and chunks.
+///   - progress: Progress whose cancellation stops the operation.
+///   - creationDate: Creation date to send, if available.
+///   - modificationDate: Modification date to send and use in chunk naming, if available.
+///   - options: Request options, including any DAV lock or create-only condition.
+///   - creatingNewFile: Whether to use create-attempt tracking to recover an interrupted create.
+///   - destinationEtag: Strong destination ETag required by a conditional edit, if supplied.
+///   - log: File Provider log for the transfer.
+///   - requestHandler: Callback when the transport exposes an upload request.
+///   - taskHandler: Callback for network tasks exposed by the transport.
+///   - progressHandler: Callback for transfer progress.
+///   - destinationWriteStartHandler: Called before the PUT or assembly MOVE. Throw from this callback to prevent the write.
+///   - chunkUploadCompleteHandler: Callback after a chunk is uploaded.
+/// - Returns: Available upload metadata, any failure, and the persisted create attempt when applicable.
 func upload(
     fileLocatedAt localFilePath: String,
     toRemotePath remotePath: String,

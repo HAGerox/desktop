@@ -690,6 +690,15 @@ extension Enumerator {
         dbManager.addItemMetadata(alive)
     }
 
+    /// Order updates so a rename frees its name before File Provider receives the replacement.
+    ///
+    /// A batch can include conflict copies saved by an earlier listing. Ordinary updates wait for
+    /// pending conflict copies in the same directory that have no prerequisites of their own.
+    ///
+    /// - Parameters:
+    ///   - updates: Metadata in the preferred delivery order before applying dependencies.
+    ///   - predecessors: Item IDs that must be delivered before each dependent item ID.
+    /// - Returns: Updates in delivery order. If dependencies form a cycle, the remaining updates keep their input order.
     func orderUpdatesAfterMoves(
         _ updates: [SendableItemMetadata],
         after predecessors: [String: Set<String>]

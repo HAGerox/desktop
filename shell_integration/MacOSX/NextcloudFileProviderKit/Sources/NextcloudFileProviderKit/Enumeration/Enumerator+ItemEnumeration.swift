@@ -440,6 +440,15 @@ extension Enumerator {
         NSFileProviderError(isCancelled || (error as? NKError) == .staleRemoteRead ? .pageExpired : .cannotSynchronize)
     }
 
+    /// Report local conflict-copy pages before the server children so replacements can take their old names.
+    ///
+    /// - Parameters:
+    ///   - observer: The observer that receives the page or its error.
+    ///   - ocId: The last conflict-copy ID already reported, or `nil` to start the prefix.
+    ///   - listingStartedAt: When the listing began, used to detect a live copy updated since then.
+    ///   - generation: The generation carried into the next page.
+    ///   - isCancelled: Whether this request has been cancelled or superseded.
+    /// - Returns: `true` if this method handles the observer, including on error. `false` lets the caller report the first server page.
     private func enumerateLocalConflictCopies(
         for observer: NSFileProviderEnumerationObserver,
         after ocId: String?,
